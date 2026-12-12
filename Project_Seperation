@@ -1,0 +1,427 @@
+I would divide the project into **two independent work packages**, each with its own mathematical formulation, implementation, experiments, theoretical analysis and report section.
+
+The only shared elements are the benchmark instances, experimental settings and final comparison. Neither implementation should depend on the other.
+
+# Part 1 — Constraint Generation for the TSP (DFJ)
+
+**Main objective:** Solve an integer programming problem with exponentially many constraints without explicitly generating all of them.
+
+## 1. Mathematical formulation
+
+Consider an undirected graph \(G=(V,E)\).
+
+The full Dantzig–Fulkerson–Johnson (DFJ) formulation is:
+
+\[
+\min \sum_{e\in E}c_ex_e
+\]
+
+Subject to:
+
+\[
+\sum_{e\in\delta(i)}x_e=2
+\qquad \forall i\in V
+\]
+
+\[
+\sum_{e\in E(S)}x_e\leq |S|-1
+\qquad \forall S\subsetneq V,\quad |S|\geq2
+\]
+
+\[
+x_e\in\{0,1\}
+\]
+
+### Restricted master problem
+
+Initially, exclude all SECs:
+
+\[
+\min \sum_{e\in E}c_ex_e
+\]
+
+Subject to:
+
+\[
+\sum_{e\in\delta(i)}x_e=2
+\qquad \forall i\in V
+\]
+
+\[
+x_e\in\{0,1\}
+\]
+
+### Subproblem — Separation
+
+Given an integer solution \(x^*\), construct:
+
+\[
+G^*=(V,E^*)
+\]
+
+where:
+
+\[
+E^*=\{e\in E:x_e^*=1\}
+\]
+
+Find the connected components using DFS or BFS.
+
+For every disconnected component \(S\), generate:
+
+\[
+\sum_{e\in E(S)}x_e\leq |S|-1
+\]
+
+Since we are solving an ILP rather than an LP relaxation, a minimum-cut algorithm is unnecessary.
+
+## 2. Implementation
+
+Implement the following algorithm independently:
+
+```text
+Initialize the ILP with degree constraints only.
+
+Repeat:
+    Solve the restricted master problem.
+    Extract the selected edges.
+    Find connected components.
+
+    If there is exactly one component:
+        Return the tour.
+
+    Otherwise:
+        Generate an SEC for each component.
+        Add the SECs to the master problem.
+```
+
+Handle the global time limit and solver termination status separately. A connected incumbent is not necessarily proven optimal if the solver terminates prematurely.
+
+## 3. Theoretical reasoning
+
+### A. Why is the restricted problem a relaxation?
+
+Removing constraints enlarges the feasible region:
+
+\[
+F_{\text{TSP}}\subseteq F_{\text{RMP}}
+\]
+
+Therefore:
+
+\[
+z_{\text{RMP}}^*\leq z_{\text{TSP}}^*
+\]
+
+Every optimally solved restricted problem provides a valid lower bound.
+
+### B. Why does the algorithm terminate?
+
+There are finitely many possible SECs:
+
+\[
+2^n-n-2
+\]
+
+At every unsuccessful iteration, at least one previously absent constraint is added, eliminating the current infeasible TSP solution.
+
+Consequently, the exact algorithm terminates in a finite number of iterations.
+
+### C. Why is the final solution optimal?
+
+When an optimal restricted master solution is a single tour:
+
+\[
+z_{\text{RMP}}^*\leq z_{\text{TSP}}^*
+\]
+
+But since the solution is also feasible for the original TSP:
+
+\[
+z_{\text{TSP}}^*\leq z_{\text{RMP}}^*
+\]
+
+Therefore:
+
+\[
+\boxed{z_{\text{RMP}}^*=z_{\text{TSP}}^*}
+\]
+
+## 4. Experiments
+
+First, validate the implementation using the provided nine-city example.
+
+Then solve the common benchmark instances, including the selected TSPLIB instance.
+
+For each instance, report:
+
+| Metric | Description |
+|---|---|
+| Number of cities | Instance size |
+| Runtime | Total constraint generation time |
+| Iterations | Number of master problem solves |
+| SECs added | Number of generated constraints |
+| Best tour | Best feasible TSP objective |
+| Lower bound | Best valid lower bound |
+| Optimality gap | Remaining gap |
+| Solver status | Optimal or time limit |
+
+## 5. Visualizations
+
+Produce the following plots:
+
+- Initial solution containing subtours.
+- Intermediate solution, when an intermediate iteration exists.
+- Final feasible tour.
+- Lower-bound evolution across iterations.
+- Cumulative number of SECs across iterations.
+- Runtime against problem size.
+
+**Research question for Part 1:** How effectively can constraint generation solve an exponentially large mathematical formulation by generating only a small fraction of its constraints?
+
+---
+
+# Part 2 — Compact Integer Programming for the TSP (MTZ)
+
+**Main objective:** Investigate whether a polynomial-size formulation can efficiently solve the TSP using a standard MIP solver, and evaluate its scalability.
+
+## 1. Mathematical formulation
+
+Use the directed Miller–Tucker–Zemlin formulation.
+
+Decision variables:
+
+\[
+x_{ij}\in\{0,1\}
+\]
+
+\[
+1\leq u_i\leq n-1,\qquad i=2,\ldots,n
+\]
+
+Objective:
+
+\[
+\min\sum_{i\neq j}c_{ij}x_{ij}
+\]
+
+Outgoing arc constraints:
+
+\[
+\sum_{j\neq i}x_{ij}=1
+\qquad \forall i\in V
+\]
+
+Incoming arc constraints:
+
+\[
+\sum_{i\neq j}x_{ij}=1
+\qquad \forall j\in V
+\]
+
+MTZ constraints:
+
+\[
+u_i-u_j+nx_{ij}\leq n-1
+\]
+
+\[
+\forall i,j\in V\setminus\{1\},\quad i\neq j
+\]
+
+## 2. Implementation
+
+Implement two independent versions of the MTZ formulation:
+
+| Model | Variable domain | Purpose |
+|---|---|---|
+| MTZ-ILP | \(x_{ij}\in\{0,1\}\) | Find an optimal tour |
+| MTZ-LP | \(x_{ij}\in[0,1]\) | Evaluate relaxation strength |
+
+Unlike constraint generation, all constraints are explicitly included before optimization.
+
+There is no separation subproblem.
+
+## 3. Theoretical reasoning
+
+### A. Why do MTZ constraints eliminate subtours?
+
+If \(x_{ij}=1\), the MTZ constraint becomes:
+
+\[
+u_i-u_j+n\leq n-1
+\]
+
+Therefore:
+
+\[
+u_j\geq u_i+1
+\]
+
+Every selected arc between non-depot cities forces the ordering variable to increase.
+
+Consider an isolated subtour:
+
+\[
+i\rightarrow j\rightarrow k\rightarrow i
+\]
+
+The corresponding constraints imply:
+
+\[
+u_j\geq u_i+1
+\]
+
+\[
+u_k\geq u_j+1
+\]
+
+\[
+u_i\geq u_k+1
+\]
+
+Summing these inequalities gives:
+
+\[
+0\geq3
+\]
+
+This is impossible. Therefore, isolated subtours cannot exist.
+
+### B. Why is MTZ a compact formulation?
+
+The number of constraints is:
+
+\[
+n+n+(n-1)(n-2)
+\]
+
+\[
+=n^2-n+2
+\]
+
+Consequently:
+
+\[
+\boxed{O(n^2)}
+\]
+
+Compared with the exponential number of DFJ constraints:
+
+\[
+\boxed{O(2^n)}
+\]
+
+### C. Why is the MTZ relaxation weaker?
+
+For fractional values of \(x_{ij}\), the MTZ constraints become less restrictive because of the big-\(M\) coefficient \(n\).
+
+The relationship between the optimal relaxation values is:
+
+\[
+\boxed{
+z_{\text{MTZ-LP}}^*
+\leq
+z_{\text{DFJ-LP}}^*
+\leq
+z_{\text{TSP}}^*
+}
+\]
+
+Here, DFJ-LP refers to the LP formulation containing all SECs, not merely the degree constraints.
+
+A weaker lower bound can make it more difficult for the branch-and-bound algorithm to eliminate nodes and prove optimality.
+
+## 4. Experiments
+
+Solve all common benchmark instances using MTZ-ILP and MTZ-LP.
+
+For each instance, report:
+
+| Metric | Description |
+|---|---|
+| Number of cities | Instance size |
+| Runtime | MTZ-ILP solving time |
+| Best tour | Best integer feasible solution |
+| Lower bound | Best MIP lower bound |
+| Optimality gap | Gap at termination |
+| LP relaxation | Initial MTZ-LP optimal value |
+| Solver status | Optimal or time limit |
+
+## 5. Visualizations
+
+Produce the following plots:
+
+- Final MTZ tours.
+- Runtime against problem size.
+- LP relaxation gap against problem size.
+- Final MIP optimality gap against problem size.
+- Comparison between MTZ and constraint generation.
+
+**Research question for Part 2:** Does having a polynomial number of constraints necessarily make an integer programming formulation computationally more efficient?
+
+---
+
+# Common experimental protocol
+
+To make both parts independent but comparable, agree on the following settings before implementing either method.
+
+| Parameter | Common setting |
+|---|---|
+| Instance sizes | 10, 20, 30, 50, 75, 100 |
+| Instances per size | 3 |
+| Total random instances | 18 |
+| Coordinate space | \(100\times100\) |
+| TSPLIB instance | eil51 or berlin52 |
+| Solver | Same MIP solver |
+| Computer | Same hardware |
+| Time limit | 600 seconds per instance per method |
+| Random seeds | Identical |
+| Distance matrix | Identical |
+| Solver settings | Identical where applicable |
+
+For TSPLIB instances, use the official distance convention to ensure comparability with published optimal values.
+
+For constraint generation, the 600-second limit applies to the **entire algorithm**, not to each iteration.
+
+If you want to experimentally compare the strength of the two LP relaxations, Part 1 should additionally implement DFJ-LP separation using minimum cut. Otherwise, that comparison remains theoretical.
+
+# Final division of responsibilities
+
+| Task | Person 1 | Person 2 |
+|---|:---:|:---:|
+| DFJ formulation | ✓ | |
+| Restricted master problem | ✓ | |
+| Separation subproblem | ✓ | |
+| Constraint generation algorithm | ✓ | |
+| Convergence and optimality proof | ✓ | |
+| Subtour visualizations | ✓ | |
+| DFJ experiments | ✓ | |
+| MTZ formulation | | ✓ |
+| MTZ integer implementation | | ✓ |
+| MTZ LP relaxation | | ✓ |
+| MTZ correctness proof | | ✓ |
+| Relaxation strength analysis | | ✓ |
+| MTZ experiments | | ✓ |
+| Final performance comparison | | ✓ |
+
+## Why this division makes sense
+
+The two parts represent fundamentally different approaches to the same optimization problem.
+
+| Characteristic | Part 1: DFJ | Part 2: MTZ |
+|---|---|---|
+| Approach | Constraint generation | Compact formulation |
+| Constraint count | Exponential | Polynomial |
+| Constraint construction | Dynamic | Static |
+| Formulation strength | Stronger | Weaker |
+| External separation algorithm | Required | Not required |
+| Implementation focus | Graph algorithms and iterative optimization | Mathematical modeling and MIP solving |
+| Theoretical focus | Convergence and optimality | Compactness and relaxation strength |
+| Experimental focus | Constraint generation efficiency | Computational scalability |
+
+Each person can develop, test, document and present their method independently. At the end, Person 2 only needs the experimental results exported by Person 1 to produce the final comparison.
+
+The central scientific question of the entire project is:
+
+**Is it better to have exponentially many strong constraints generated dynamically, or polynomially many weaker constraints included from the beginning?**
