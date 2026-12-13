@@ -1,0 +1,55 @@
+# Traveling Salesman Problem · Part 1
+
+This repository covers the two-person team's work on Part A of the AOS5 assignment, constraint generation for the symmetric Traveling Salesman Problem (TSP). The team calls its DFJ constraint-generation work Part 1 and its compact Miller–Tucker–Zemlin (MTZ) work Part 2. Part 1 studies how many subtour elimination constraints (SECs) are generated in practice. The team compares the two methods on the same instances and submits a joint report of 2–5 pages.
+
+- [Official AOS5 assignment, 17 November 2026](<AOS5 Project on Decomposition Methods-2026-V2.docx>) defines the requirements.
+- [Project_Seperation](Project_Seperation) records the team's division of responsibilities.
+- [AGENT.md](AGENT.md) guides the assistant's work on Part 1 implementation, validation, and presentation.
+
+## DFJ implementation
+
+Run the worked example from the repository root with Python 3.10 or later.
+
+```bash
+python3 -m pip install -r requirements.txt
+python3 nine_city_example.py
+```
+
+[dfj.py](dfj.py) exposes `solve_dfj(costs, time_limit=600.0)`. Pass a complete symmetric cost matrix with nonnegative edge costs. PuLP builds the integer model and calls HiGHS for each restricted master solve. The result includes a closed tour when available, the lower bound, elapsed time, and the per-solve trace. City indices in Python start at zero. The [worked example](nine_city_example.py) prints the assignment's one-based city labels.
+
+The model minimizes the total cost of selected undirected edges. A binary variable $x_e$ records whether edge $e$ is selected, and the degree constraints require two selected edges at every city. The full DFJ model also contains an SEC for every proper subset $S$ of two or more cities. If $E(S)$ denotes the edges within $S$, the constraint is
+
+$$
+\sum_{e\in E(S)} x_e \le |S|-1.
+$$
+
+1. Build the restricted integer master problem with the degree constraints and solve it using the remaining time budget.
+2. If the solver returns an integer incumbent, build its selected-edge graph on all cities and find its connected components with DFS or BFS.
+3. If the graph is disconnected, add the violated SEC for each component and solve again. If it is connected, record the tour and check the solver status for proof of optimality.
+4. Report the termination status, best feasible tour if available, best valid lower bound, and gap where both values are available. The 600-second budget applies to the whole run, including every master solve and separation round.
+
+Removing SECs enlarges the feasible region, so the optimal restricted master objective is a lower bound on the TSP optimum. Each disconnected integer solution violates at least one previously absent SEC. There are finitely many candidate subsets, so the exact procedure terminates on feasible instances when each master is solved to optimality. A connected optimal master solution gives a feasible TSP tour with objective equal to the lower bound. If a solve ends early, a connected incumbent still supplies a feasible tour and the solver status records the level of proof.
+
+## Experiments
+
+Start with the nine-city example from the assignment. Round each Euclidean edge cost to two decimals before solving. The first solve gives two cycles on cities `{1,2,3,4,5}` and `{6,7,8,9}` with total cost **28.19**. Adding one SEC per cycle gives an optimal tour of **34.99** on the second solve, using two of the 501 candidate SECs.
+
+The assignment calls for at least three instances for the DFJ experiments, including random Euclidean instances of increasing size and at least one TSPLIB instance. The required scalability suite specifies 18 random instances. Run both methods on these and the selected TSPLIB instance.
+
+| Setting | Shared protocol |
+| --- | --- |
+| Random instances | Three each at 10, 20, 30, 50, 75, and 100 cities, for 18 total |
+| Coordinate space | 100 × 100 |
+| TSPLIB instance | Choose `eil51` or `berlin52` with the Part 2 teammate and apply its official distance convention |
+| Comparability | Use the same MIP solver, hardware, random seeds, distance matrices, and applicable solver settings |
+| Time budget | 600 seconds per instance per method |
+
+Record the instance ID, city count, total runtime, master solves, SECs added, best feasible tour cost, lower bound, optimality gap, and solver status. Plot the final tours and retain selected edges from each iteration so the first solve and a middle iteration can be shown. Use a benchmark run with enough solves for the middle-iteration figure. Keep the per-iteration bounds and cumulative SEC counts for the DFJ plots. The Part 2 teammate records the MTZ LP relaxation value and combines both sets of results for the final comparison.
+
+## Report and presentation
+
+1. Introduce the research question and show how the degree constraints allow disjoint cycles.
+2. Walk through the nine-city example from the initial subtours to the final tour. Use a longer benchmark run to show a middle iteration. Explain how constraint generation adds rows to the primal formulation and how adding columns corresponds to adding constraints to the dual.
+3. Prove the lower-bound, finite-termination, and final-optimality claims in the report. Explain the distinction between a feasible tour and a certified optimum when discussing time-limited runs.
+4. Plot both methods' runtimes against the number of cities with a logarithmic time axis. State the largest size each method solves to optimality within ten minutes and identify where a clear speed advantage appears, if supported by the results.
+5. Explain the quadratic size of MTZ and the exponential family of DFJ SECs. Discuss why the full DFJ LP relaxation gives a stronger bound than the MTZ LP relaxation. Use the measured bounds and gaps to discuss the behavior seen in the experiments. Use DFJ's lower-bound trajectory and cumulative SEC count to show how the generated cuts affect the solve.
