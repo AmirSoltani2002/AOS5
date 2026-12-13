@@ -1,0 +1,314 @@
+% AOS5 Part 1, adapted from the supplied DataIA Beamer template.
+% Compile this file with XeLaTeX. The venue logo and support badge are optional.
+\documentclass[11pt,aspectratio=169]{beamer}
+
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setmainlanguage{english}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+% Use the template's font files when present, otherwise use the TeX Raleway
+% fonts. The final fallback keeps the source portable across installations.
+\IfFileExists{Fonts/Raleway-Regular.ttf}{%
+    \setsansfont{Raleway}[Path=Fonts/,Extension=.ttf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Italic,Numbers=Lining]
+    \newfontfamily\ralewaylight{Raleway}[Path=Fonts/,Extension=.ttf,UprightFont=*-Light]
+    \newfontfamily\ralewaymedium{Raleway}[Path=Fonts/,Extension=.ttf,UprightFont=*-Medium]
+    \newfontfamily\ralewaysemibold{Raleway}[Path=Fonts/,Extension=.ttf,UprightFont=*-SemiBold,Numbers=Lining]
+}{%
+    \IfFontExistsTF{Raleway-Regular.otf}{%
+        \setsansfont{Raleway-Regular.otf}[BoldFont=Raleway-Bold.otf]
+        \newfontfamily\ralewaylight{Raleway-Light.otf}
+        \newfontfamily\ralewaymedium{Raleway-Medium.otf}
+        \newfontfamily\ralewaysemibold{Raleway-SemiBold.otf}
+    }{%
+        \setsansfont{TeX Gyre Heros}
+        \newcommand{\ralewaylight}{\sffamily}
+        \newcommand{\ralewaymedium}{\sffamily}
+        \newcommand{\ralewaysemibold}{\sffamily\bfseries}
+    }%
+}
+
+\definecolor{dataiaBleuFonce}{HTML}{253573}
+\definecolor{dataiaBleuMarine}{HTML}{3997D2}
+\definecolor{dataiaGris}{HTML}{4A4949}
+\definecolor{dataiaVert}{HTML}{B4CC0D}
+\definecolor{dataiaRose}{HTML}{DA398D}
+\definecolor{dataiaOrange}{HTML}{ED700E}
+\definecolor{dataiaBlanc}{HTML}{FFFFFF}
+
+\newcommand{\logoDataIADarkBg}{Image/logo-dataia-couleur.png}
+\newcommand{\logoDataIALightBg}{Image/logo-dataia-blanc.png}
+\newcommand{\badgeSupportedBy}{Image/badge-supported-by.png}
+\newcommand{\presTitle}{Constraint Generation\\for the TSP}
+\newcommand{\presSubtitle}{Part 1 \textperiodcentered{} The Dantzig\textendash Fulkerson\textendash Johnson formulation}
+\newcommand{\presAuthor}{Amirabbas Rezasoltani}
+\newcommand{\presRole}{AOS5 \textperiodcentered{} Large-scale optimization methods}
+\newcommand{\presDate}{2026}
+\title{Constraint Generation for the TSP}
+\author{\presAuthor}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{background canvas}{bg=white}
+\setbeamercolor{normal text}{fg=dataiaGris,bg=white}
+\setbeamercolor{frametitle}{fg=dataiaBleuFonce}
+\setbeamercolor{structure}{fg=dataiaBleuFonce}
+\setbeamertemplate{footline}{}
+\setbeamertemplate{headline}{}
+\setbeamersize{text margin left=.75cm,text margin right=.75cm}
+
+% The template reserves this strip for project-supplied branding assets.
+\newcommand{\dataiaBadge}[1]{%
+    \IfFileExists{#1}{%
+        \begin{tikzpicture}[remember picture,overlay]
+            \node[anchor=south east,xshift=-.4cm,yshift=.3cm,inner sep=0pt] (dataiaLogo)
+                at (current page.south east) {\includegraphics[height=.5cm]{#1}};
+            \IfFileExists{\badgeSupportedBy}{%
+                \node[anchor=east,xshift=-.25cm,inner sep=0pt] at (dataiaLogo.west)
+                    {\includegraphics[height=.65cm]{\badgeSupportedBy}};
+            }{}
+        \end{tikzpicture}%
+    }{}
+}
+
+\setbeamertemplate{frametitle}{%
+    \begin{tikzpicture}[remember picture,overlay]
+        \fill[dataiaBleuFonce] (current page.north west)
+            rectangle ([yshift=-1.7cm]current page.north east);
+        \node[anchor=west,text=white,font=\ralewaysemibold\Large,xshift=.7cm]
+            at ([yshift=-.85cm]current page.north west) {\insertframetitle};
+    \end{tikzpicture}%
+    \dataiaBadge{\logoDataIALightBg}%
+    \vspace{1.9cm}
+}
+
+\newcommand{\slideTitle}{%
+    \begin{frame}[plain]
+        \begin{tikzpicture}[remember picture,overlay]
+            \fill[dataiaBleuFonce] (current page.south west) rectangle (current page.north east);
+            \node[anchor=north east,text=white,font=\ralewaylight\small,xshift=-.6cm,yshift=-.5cm]
+                at (current page.north east) {\presDate};
+            \node[anchor=south,text=white,font=\ralewaysemibold\Huge,align=center,text width=.88\paperwidth]
+                at ([yshift=.15cm]current page.center) {\presTitle};
+            \draw[dataiaOrange,line width=1.5pt]
+                ([xshift=-1.8cm,yshift=-.2cm]current page.center) --
+                ([xshift=1.8cm,yshift=-.2cm]current page.center);
+            \node[text=white,font=\ralewaylight\large]
+                at ([yshift=-.85cm]current page.center) {\presSubtitle};
+            \node[anchor=south west,text=white,font=\ralewaymedium\small,xshift=.6cm,yshift=.85cm]
+                at (current page.south west) {\presAuthor};
+            \node[anchor=south west,text=white,font=\ralewaylight\footnotesize,xshift=.6cm,yshift=.3cm]
+                at (current page.south west) {\presRole};
+        \end{tikzpicture}
+        \dataiaBadge{\logoDataIADarkBg}
+    \end{frame}
+}
+
+\newcommand{\slideSection}[1]{%
+    \begin{frame}[plain]
+        \begin{tikzpicture}[remember picture,overlay]
+            \fill[dataiaBleuFonce] (current page.south west) rectangle (current page.north east);
+            \node[text=white,font=\ralewaysemibold\LARGE,align=center,text width=.7\paperwidth]
+                at (current page.center) {#1};
+        \end{tikzpicture}
+        \dataiaBadge{\logoDataIADarkBg}
+    \end{frame}
+}
+
+\newcommand{\subhead}[1]{{\color{dataiaBleuFonce}\ralewaysemibold #1}\par\smallskip}
+
+% The same coordinates and scale are used in each panel. The paths below
+% reproduce the selected edges from iteration.selected_edges in the example.
+\newcommand{\citymap}[1]{%
+    \begin{tikzpicture}[x=.40cm,y=.40cm,
+        city/.style={circle,draw=dataiaBleuFonce,fill=white,inner sep=0pt,
+                     minimum size=5.1mm,font=\small\bfseries,text=dataiaBleuFonce},
+        route/.style={line width=1.6pt,line cap=round}]
+        \path[use as bounding box] (0,0) rectangle (16,7);
+        \foreach \i/\x/\y in {1/1/2,2/2/5,3/4/6,4/5/3,5/3/1,6/11/2,7/12/6,8/15/5,9/14/1}
+            \coordinate (c\i) at (\x,\y);
+        #1
+        \foreach \i in {1,...,9}
+            \node[city] at (c\i) {\i};
+    \end{tikzpicture}%
+}
+\newcommand{\subtourmap}{%
+    \citymap{%
+        \draw[route,dataiaBleuMarine] (c1)--(c2)--(c3)--(c4)--(c5)--cycle;
+        \draw[route,dataiaRose] (c6)--(c7)--(c8)--(c9)--cycle;
+    }%
+}
+\newcommand{\tourmap}{%
+    \citymap{%
+        \draw[route,dataiaBleuFonce] (c1)--(c2)--(c3)--(c7)--(c8)--(c9)--(c6)--(c4)--(c5)--cycle;
+        \draw[route,dataiaOrange] (c3)--(c7) (c4)--(c6);
+    }%
+}
+
+\begin{document}
+\slideTitle
+
+\begin{frame}{Degree two allows separate cycles}
+    \begin{columns}[c,onlytextwidth]
+        \column{.48\textwidth}
+            \subhead{Restricted master problem}
+            Choose the cheapest set of undirected edges with two selected edges at each city.
+            \[
+                \min \sum_{e\in E} c_e x_e,\qquad x_e\in\{0,1\}
+            \]
+            \[
+                \sum_{e\in\delta(i)}x_e=2
+                \qquad \text{for every city }i.
+            \]
+            Here $\delta(i)$ is the set of edges touching city $i$.
+        \column{.48\textwidth}
+            \centering
+            \subtourmap
+            \par\smallskip
+            Every city has degree two.\\
+            The selected edges form two subtours.
+    \end{columns}
+\end{frame}
+
+\begin{frame}{One cut per subtour}
+    \begin{columns}[c,onlytextwidth]
+        \column{.55\textwidth}
+            For a proper city subset $S$, let $E(S)$ be all edges with both endpoints in $S$.
+            \[
+                \sum_{e\in E(S)} x_e\le |S|-1.
+            \]
+            An isolated cycle on $S$ uses $|S|$ internal edges and violates this inequality.
+            \par\medskip
+            Every complete tour crosses between $S$ and its complement at least twice, so it satisfies the cut.
+        \column{.40\textwidth}
+            \centering
+            \begin{tikzpicture}[x=1.05cm,y=1.05cm,
+                city/.style={circle,draw=dataiaBleuFonce,fill=white,minimum size=6mm,
+                             inner sep=0pt,font=\small\bfseries,text=dataiaBleuFonce}]
+                \coordinate (a) at (-1.05,-.8);
+                \coordinate (b) at (-1.05,.8);
+                \coordinate (c) at (1.05,.8);
+                \coordinate (d) at (1.05,-.8);
+                \draw[dataiaGris!50,densely dashed] (a)--(c) (b)--(d);
+                \draw[dataiaRose,line width=1.6pt] (a)--(b)--(c)--(d)--cycle;
+                \node[city] at (a) {6};
+                \node[city] at (b) {7};
+                \node[city] at (c) {8};
+                \node[city] at (d) {9};
+            \end{tikzpicture}
+            \par\smallskip
+            \textbf{Example $S=\{6,7,8,9\}$}\\
+            The cut sums all six internal edge variables and permits at most three.
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Solve, find components, add cuts}
+    \centering
+    \begin{tikzpicture}[
+        stage/.style={draw=dataiaBleuFonce!24,fill=dataiaBleuFonce!5,rounded corners=3pt,
+            text=dataiaBleuFonce,align=center,minimum height=1.18cm,text width=3.0cm,
+            font=\ralewaysemibold\small},
+        arrow/.style={-{Stealth[length=2.5mm]},line width=1pt,draw=dataiaBleuFonce}]
+        \node[stage] (solve) {Solve master ILP\\with HiGHS};
+        \node[stage,right=1.0cm of solve] (dfs) {Find components\\with DFS};
+        \node[stage,right=1.0cm of dfs] (cuts) {Add one SEC\\per subtour};
+        \draw[arrow] (solve)--(dfs);
+        \draw[arrow] (dfs)--(cuts);
+        \draw[arrow] (cuts.south) -- ++(0,-.55) -| (solve.south);
+        \node[fill=white,inner xsep=4pt,font=\small,text=dataiaGris]
+            at ([yshift=-.55cm]dfs.south) {Solve again with the new cuts};
+    \end{tikzpicture}
+    \par\bigskip
+    \begin{columns}[t,onlytextwidth]
+        \column{.47\textwidth}
+            \subhead{One component}
+            Follow the selected edges to recover the tour. A proven master optimum certifies the tour.
+        \column{.47\textwidth}
+            \subhead{One shared deadline}
+            PuLP builds the model. Each HiGHS call receives the time left in the 600-second budget.
+    \end{columns}
+    \par\bigskip\raggedright
+    {\small Each SEC adds a row to the primal model. In column generation, each new primal variable adds a constraint to the dual.}
+\end{frame}
+
+\begin{frame}{Why the final tour is optimal}
+    \subhead{Every cut preserves every valid tour}
+    The restricted master minimizes over a set that includes all TSP tours, so its optimum $z_M$ is a lower bound on $z_{\mathrm{TSP}}$.
+
+    \medskip
+    \subhead{An optimal master solution becomes a feasible tour}
+    If the selected edges form one cycle through all cities, the same $z_M$ is the cost of a feasible TSP tour.
+    \[
+        \underbrace{z_M \le z_{\mathrm{TSP}}}_{\text{lower bound}}
+        \qquad
+        \underbrace{z_{\mathrm{TSP}}\le z_M}_{\text{feasible tour}}
+        \qquad\Longrightarrow\qquad z_M=z_{\mathrm{TSP}}.
+    \]
+
+    \subhead{Why the exact loop terminates}
+    Each disconnected master optimum violates a new cut, and there are finitely many city subsets.
+\end{frame}
+
+\slideSection{Nine cities, two solves}
+
+\begin{frame}{Two cuts turn the cycle cover into a tour}
+    \begin{columns}[t,onlytextwidth]
+        \column{.48\textwidth}
+            \centering
+            \subhead{Solve 1 \textperiodcentered{} Degree constraints only}
+            \subtourmap
+            \par\medskip
+            {\color{dataiaBleuFonce}\ralewaysemibold\LARGE 28.19}\par
+            Lower bound from two subtours\par
+            Add cuts for $\{1,2,3,4,5\}$ and $\{6,7,8,9\}$.
+        \column{.48\textwidth}
+            \centering
+            \subhead{Solve 2 \textperiodcentered{} After adding the cuts}
+            \tourmap
+            \par\medskip
+            {\color{dataiaBleuFonce}\ralewaysemibold\LARGE 34.99}\par
+            Optimal tour cost and lower bound\par
+            Orange edges connect the former subtours.
+    \end{columns}
+    \par\bigskip
+    {\footnotesize AOS5 worked instance. Euclidean edge costs rounded to two decimals before solving.}
+\end{frame}
+
+\begin{frame}{What a time-limited solve can tell us}
+    \subhead{The bound and incumbent answer different questions}
+    In a hypothetical run, HiGHS proves a master lower bound of $33$ and finds a connected tour costing $35$.
+    \par\medskip
+    \centering
+    \begin{tikzpicture}[x=2.1cm,y=1cm]
+        \draw[dataiaBleuFonce,line width=1.4pt] (0,0)--(2.6,0);
+        \foreach \x/\label in {0/33,1.3/34,2.6/35} {
+            \draw[dataiaBleuFonce,line width=.9pt] (\x,-.09)--(\x,.09);
+            \node[below,text=dataiaBleuFonce,font=\bfseries] at (\x,-.12) {\label};
+        }
+        \node[above,text=dataiaBleuFonce,font=\small] at (0,.12) {Proven lower bound};
+        \node[above,text=dataiaBleuFonce,font=\small] at (2.6,.12) {Cost of the feasible tour};
+    \end{tikzpicture}
+    \par\medskip
+    \[
+        \text{Gap}=\frac{35-33}{35}\times100\%\approx 5.71\%.
+    \]
+    \raggedright
+    If the master incumbent still has subtours, report the lower bound and leave the tour cost and gap unavailable.
+\end{frame}
+
+\begin{frame}{What remains to measure}
+    \subhead{Verified on the worked instance}
+    Two master solves and two SECs out of $2^9-9-2=501$ candidate subsets were enough to certify the nine-city optimum of $34.99$.
+
+    \bigskip
+    \subhead{Scaling experiment}
+    The shared suite calls for three Euclidean instances at each size
+    $10,20,30,50,75,100$, plus one TSPLIB instance. Run DFJ and MTZ on identical inputs with a 600-second limit per run.
+    \par\medskip
+    Compare runtime on a logarithmic time axis, the largest size solved to optimality, and the final gaps.
+    For DFJ, track the master solves and SECs generated.
+    \par\medskip
+    {\footnotesize Benchmark runs are pending.}
+\end{frame}
+\end{document}
