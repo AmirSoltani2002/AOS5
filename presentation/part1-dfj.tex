@@ -12,7 +12,14 @@
 % Use the template's font files when present, otherwise use the TeX Raleway
 % fonts. The final fallback keeps the source portable across installations.
 \IfFileExists{Fonts/Raleway-Regular.ttf}{%
-    \setsansfont{Raleway}[Path=Fonts/,Extension=.ttf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Italic,Numbers=Lining]
+    % The original DataIA font folder may only contain upright weights.
+    \IfFileExists{Fonts/Raleway-Italic.ttf}{%
+        \setsansfont{Raleway}[Path=Fonts/,Extension=.ttf,UprightFont=*-Regular,
+                             BoldFont=*-Bold,ItalicFont=*-Italic,Numbers=Lining]
+    }{%
+        \setsansfont{Raleway}[Path=Fonts/,Extension=.ttf,UprightFont=*-Regular,
+                             BoldFont=*-Bold,ItalicFont=*-Regular,Numbers=Lining]
+    }%
     \newfontfamily\ralewaylight{Raleway}[Path=Fonts/,Extension=.ttf,UprightFont=*-Light]
     \newfontfamily\ralewaymedium{Raleway}[Path=Fonts/,Extension=.ttf,UprightFont=*-Medium]
     \newfontfamily\ralewaysemibold{Raleway}[Path=Fonts/,Extension=.ttf,UprightFont=*-SemiBold,Numbers=Lining]
