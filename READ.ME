@@ -48,6 +48,8 @@ Record the instance ID, city count, total runtime, master solves, SECs added, be
 
 ## Report and presentation
 
+The Part 1 [slide deck](output/pdf/part1-dfj.pdf) covers the DFJ model, the implementation, the optimality proof, and the nine-city example. The [Beamer source](presentation/part1-dfj.tex) uses the supplied DataIA layout. Compile it from `presentation/` with XeLaTeX, or upload `part1-dfj.tex` and `Fonts/` to Overleaf and select XeLaTeX. The bundled Raleway fonts ship with their [Open Font License](presentation/Fonts/OFL.txt).
+
 1. Introduce the research question and show how the degree constraints allow disjoint cycles.
 2. Walk through the nine-city example from the initial subtours to the final tour. Use a longer benchmark run to show a middle iteration. Explain how constraint generation adds rows to the primal formulation and how adding columns corresponds to adding constraints to the dual.
 3. Prove the lower-bound, finite-termination, and final-optimality claims in the report. Explain the distinction between a feasible tour and a certified optimum when discussing time-limited runs.
