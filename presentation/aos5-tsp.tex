@@ -1,4 +1,4 @@
-% AOS5 Part 1, adapted from the supplied DataIA Beamer template.
+% AOS5 Part A, adapted from the supplied DataIA Beamer template.
 % Compile this file with XeLaTeX. The venue logo and support badge are optional.
 \documentclass[11pt,aspectratio=169]{beamer}
 
@@ -6,6 +6,7 @@
 \usepackage{polyglossia}
 \setmainlanguage{english}
 \usepackage{graphicx}
+\graphicspath{{figures/}{../results/}{../results/missing_benchmark_runs/figures/}}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning}
 
@@ -48,12 +49,12 @@
 \newcommand{\logoDataIADarkBg}{Image/logo-dataia-couleur.png}
 \newcommand{\logoDataIALightBg}{Image/logo-dataia-blanc.png}
 \newcommand{\badgeSupportedBy}{Image/badge-supported-by.png}
-\newcommand{\presTitle}{Constraint Generation\\for the TSP}
-\newcommand{\presSubtitle}{Part 1 \textperiodcentered{} The Dantzig\textendash Fulkerson\textendash Johnson formulation}
+\newcommand{\presTitle}{Solving the Traveling\\Salesman Problem}
+\newcommand{\presSubtitle}{AOS5 Part A \textperiodcentered{} DFJ constraint generation and the compact MTZ model}
 \newcommand{\presAuthor}{Amirabbas Rezasoltani}
 \newcommand{\presRole}{AOS5 \textperiodcentered{} Large-scale optimization methods}
 \newcommand{\presDate}{2026}
-\title{Constraint Generation for the TSP}
+\title{Solving the Traveling Salesman Problem}
 \author{\presAuthor}
 
 \setbeamertemplate{navigation symbols}{}
@@ -107,17 +108,6 @@
                 at (current page.south west) {\presAuthor};
             \node[anchor=south west,text=white,font=\ralewaylight\footnotesize,xshift=.6cm,yshift=.3cm]
                 at (current page.south west) {\presRole};
-        \end{tikzpicture}
-        \dataiaBadge{\logoDataIADarkBg}
-    \end{frame}
-}
-
-\newcommand{\slideSection}[1]{%
-    \begin{frame}[plain]
-        \begin{tikzpicture}[remember picture,overlay]
-            \fill[dataiaBleuFonce] (current page.south west) rectangle (current page.north east);
-            \node[text=white,font=\ralewaysemibold\LARGE,align=center,text width=.7\paperwidth]
-                at (current page.center) {#1};
         \end{tikzpicture}
         \dataiaBadge{\logoDataIADarkBg}
     \end{frame}
@@ -257,8 +247,6 @@
     Each disconnected master optimum violates a new cut, and there are finitely many city subsets.
 \end{frame}
 
-\slideSection{Nine cities, two solves}
-
 \begin{frame}{Two cuts turn the cycle cover into a tour}
     \begin{columns}[t,onlytextwidth]
         \column{.48\textwidth}
@@ -282,40 +270,142 @@
     {\footnotesize AOS5 worked instance. Euclidean edge costs rounded to two decimals before solving.}
 \end{frame}
 
-\begin{frame}{What a time-limited solve can tell us}
-    \subhead{The bound and incumbent answer different questions}
-    In a hypothetical run, HiGHS proves a master lower bound of $33$ and finds a connected tour costing $35$.
-    \par\medskip
-    \centering
-    \begin{tikzpicture}[x=2.1cm,y=1cm]
-        \draw[dataiaBleuFonce,line width=1.4pt] (0,0)--(2.6,0);
-        \foreach \x/\label in {0/33,1.3/34,2.6/35} {
-            \draw[dataiaBleuFonce,line width=.9pt] (\x,-.09)--(\x,.09);
-            \node[below,text=dataiaBleuFonce,font=\bfseries] at (\x,-.12) {\label};
-        }
-        \node[above,text=dataiaBleuFonce,font=\small] at (0,.12) {Proven lower bound};
-        \node[above,text=dataiaBleuFonce,font=\small] at (2.6,.12) {Cost of the feasible tour};
-    \end{tikzpicture}
-    \par\medskip
-    \[
-        \text{Gap}=\frac{35-33}{35}\times100\%\approx 5.71\%.
-    \]
-    \raggedright
-    If the master incumbent still has subtours, report the lower bound and leave the tour cost and gap unavailable.
+\begin{frame}{MTZ rules out subtours with city order}
+    \begin{columns}[c,onlytextwidth]
+        \column{.56\textwidth}
+            \subhead{Directed arcs and order variables}
+            $x_{ij}=1$ selects arc $i\to j$. Each city has one incoming and one outgoing arc.
+            Fix city 1 as the start and let $u_i\in[1,n-1]$ for $i\ne1$.
+            \[
+                u_i-u_j+n x_{ij}\le n-1
+                \qquad (i\ne j,\ i,j\ne1).
+            \]
+            A selected arc between two non-start cities forces $u_j\ge u_i+1$.
+        \column{.39\textwidth}
+            \centering
+            \begin{tikzpicture}[
+                city/.style={circle,draw=dataiaBleuFonce,fill=white,minimum size=6mm,font=\small\bfseries},
+                arc/.style={-{Stealth[length=2.4mm]},draw=dataiaRose,line width=1.2pt}]
+                \node[city] (a) at (-1.35,0) {2};
+                \node[city] (b) at (1.35,0) {3};
+                \node[city] (c) at (0,-1.7) {4};
+                \draw[arc] (a)--node[above,font=\footnotesize] {$u_3\ge u_2+1$} (b);
+                \draw[arc] (b)--node[right,font=\footnotesize] {$u_4\ge u_3+1$} (c);
+                \draw[arc] (c)--node[left,font=\footnotesize] {$u_2\ge u_4+1$} (a);
+            \end{tikzpicture}
+            \par\medskip
+            Going around a subtour would imply $0\ge3$.
+    \end{columns}
 \end{frame}
 
-\begin{frame}{What remains to measure}
-    \subhead{Verified on the worked instance}
-    Two master solves and two SECs out of $2^9-9-2=501$ candidate subsets were enough to certify the nine-city optimum of $34.99$.
+\begin{frame}{A compact model can have a weaker bound}
+    \begin{columns}[t,onlytextwidth]
+        \column{.48\textwidth}
+            \subhead{Model size}
+            MTZ has $2n+(n-1)(n-2)$ main constraints.
+            \par\medskip
+            DFJ has $2^n-n-2$ candidate subset cuts and generates them as needed.
+        \column{.48\textwidth}
+            \subhead{Relaxation strength}
+            A full DFJ LP solution maps to MTZ by splitting each undirected edge value equally between its two arcs.
+            \[
+                z_{\text{MTZ LP}}\le z_{\text{DFJ LP}}\le z_{\text{TSP}}.
+            \]
+    \end{columns}
+    \par\bigskip
+    \subhead{One 100-city example}
+    \begin{tabular}{@{}lrrr@{}}
+        & MTZ LP bound & MTZ bound at timeout & Certified optimum \\
+        \hline
+        Third instance & 631.39 & 754.23 & 773.64
+    \end{tabular}
+    \par\smallskip
+    {\small MTZ's best tour cost was 811.30 at timeout, with a 7.04\% gap.}
+\end{frame}
 
-    \bigskip
-    \subhead{Scaling experiment}
-    The shared suite calls for three Euclidean instances at each size
-    $10,20,30,50,75,100$, plus one TSPLIB instance. Run DFJ and MTZ on identical inputs with a 600-second limit per run.
+\begin{frame}{How we ran the benchmark}
+    \begin{columns}[t,onlytextwidth]
+        \column{.49\textwidth}
+            \subhead{Random Euclidean suite}
+            18 instances in a $100\times100$ square.
+            \par\medskip
+            Three each at $n=10,20,30,50,75,100$.
+            \par\medskip
+            Seed 42 and unrounded Euclidean edge lengths.
+        \column{.46\textwidth}
+            \subhead{Matched comparison}
+            Same inputs and Colab environment for both methods.
+            \par\medskip
+            PuLP and HiGHS, with a 600-second limit per run.
+            \par\medskip
+            Record runtime, best tour, lower bound and gap.
+    \end{columns}
+    \par\bigskip
+    {\small The paired random runs supply the timing comparison. The supplemental runs supply the DFJ traces and the TSPLIB check.}
+\end{frame}
+
+\begin{frame}{DFJ proved all three 100-city optima}
+    \begin{columns}[c,onlytextwidth]
+        \column{.62\textwidth}
+            \centering
+            \includegraphics[width=\linewidth,height=5.12cm,keepaspectratio]{scalability_plot.png}
+        \column{.34\textwidth}
+            \subhead{20 cities}
+            DFJ 0.076\,s, MTZ 2.905\,s.\\
+            Both proved all three optima.
+            \par\medskip
+            \subhead{100 cities}
+            DFJ averaged 7.98\,s.\\
+            MTZ timed out on all three.
+            \par\medskip
+            \subhead{Largest MTZ optimum}
+            75 cities (one of three).\\
+            All three solved through 30 cities.
+    \end{columns}
+    \par\smallskip
+    {\footnotesize Paired Colab means include time-limited runs.}
+\end{frame}
+
+\begin{frame}{A 100-city tour took nine solves and 49 cuts}
+    \centering
+    \includegraphics[width=.93\textwidth,height=5.72cm,keepaspectratio]{dfj_iterations.png}
+    \par\smallskip
+    {\small The lower bound rose from 734.05 to the optimum of 773.64.}
+\end{frame}
+
+\begin{frame}{Both methods proved an optimal tour cost of 426 on eil51}
+    \begin{columns}[c,onlytextwidth]
+        \column{.48\textwidth}
+            \subhead{DFJ on eil51}
+            \renewcommand{\arraystretch}{1.2}
+            \begin{tabular}{@{}lrrr@{}}
+                Solve & Bound & Cycles & Total cuts \\
+                \hline
+                1 & 419 & 3 & 3 \\
+                2 & 426 & 4 & 7 \\
+                3 & 426 & 1 & 7 \\
+            \end{tabular}
+            \par\medskip
+            Solve 3 certified a tour costing 426.
+        \column{.45\textwidth}
+            \subhead{MTZ on the same instance}
+            The LP lower bound was 377.51. The integer solve certified 426.
+            \par\medskip
+            \subhead{Recorded runtime}
+            DFJ 0.293\,s \qquad MTZ 44.514\,s
+    \end{columns}
+    \par\bigskip
+    {\footnotesize Same TSPLIB EUC\_2D distances, rounded to the nearest integer. \href{https://comopt.ifi.uni-heidelberg.de/software/TSPLIB95/tsp/TSP-BEST.html}{Published TSPLIB optimum}.}
+\end{frame}
+
+\begin{frame}{What we learned from 18 paired instances}
+    \subhead{Adding cuts as needed was enough}
+    DFJ proved every random optimum and used at most 49 SECs in a single run.
     \par\medskip
-    Compare runtime on a logarithmic time axis, the largest size solved to optimality, and the final gaps.
-    For DFJ, track the master solves and SECs generated.
+    \subhead{A polynomial-size model can still be harder to solve}
+    MTZ proved 12 of 18 random optima in the same time budget. Its weaker LP relaxation can leave more search to certify a tour.
     \par\medskip
-    {\footnotesize Benchmark runs are pending.}
+    \subhead{Time limits affect what we can claim}
+    A feasible tour gives an upper bound. The lower bound and gap record how much room remains for improvement.
 \end{frame}
 \end{document}
