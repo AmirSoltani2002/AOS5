@@ -124,7 +124,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=Path, required=True, help="Output directory from tsp_benchmark.py")
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--comparison", type=Path, help="Use a paired CSV such as the original Colab results")
     parser.add_argument("--trace", default="n100_inst3", help="Instance to visualize before, during, and after DFJ")
     args = parser.parse_args()
     config = json.loads((args.runs / "configuration.json").read_text())
@@ -135,9 +134,7 @@ def main():
         if path.exists():
             results[name] = json.loads(path.read_text())
     args.output.mkdir(parents=True, exist_ok=True)
-    comparison = args.comparison or args.runs / "benchmark_results.csv"
-    comparison_limit = 600 if args.comparison else config["time_limit_seconds"]
-    scaling_plot(comparison, args.output / "scalability.png", comparison_limit)
+    scaling_plot(args.runs / "benchmark_results.csv", args.output / "scalability.png", config["time_limit_seconds"])
     final_tours(instances, results, args.output / "dfj_final_tours.png")
     if args.trace in results:
         iteration_plot(instances[args.trace], results[args.trace]["trace"], args.output / "dfj_iterations.png")

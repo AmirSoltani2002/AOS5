@@ -32,9 +32,7 @@ Removing SECs enlarges the feasible region, so the optimal restricted master obj
 
 ## Experiments
 
-The [benchmark answers and figures](benchmarks/answers.md) use the paired Colab run in [tsp_benchmark.ipynb](tsp_benchmark.ipynb). The [Colab CSV](benchmarks/colab_results.csv) contains the original comparison. The [local CSV](benchmarks/local_results.csv) adds DFJ iteration counts, the nine-city example, and the TSPLIB run.
-
-Run the same seeded benchmark from the repository root. Runs are checkpointed by method and instance, so repeating the command resumes the same configuration. Add `--method DFJ` to run only DFJ, or `--name eil51` to run only the TSPLIB comparison.
+Run the same seeded benchmark as [tsp_benchmark.ipynb](tsp_benchmark.ipynb) from the repository root. Runs are checkpointed by method and instance, so repeating the command resumes the same configuration. Add `--method DFJ` to run only DFJ, or `--name eil51` to run only the TSPLIB comparison.
 
 ```bash
 python3 -m pip install -r requirements.txt
@@ -42,7 +40,7 @@ python3 tsp_benchmark.py --output benchmark_output
 python3 benchmark_figures.py --runs benchmark_output --output benchmark_output/figures
 ```
 
-Use `--instances /path/to/instances.json` to reuse an existing notebook instance file. Use `--comparison benchmarks/colab_results.csv` with the plotting command to reproduce the original Colab runtime chart while drawing tour and iteration figures from the current run. The CSV keeps the original notebook's fields and adds `iterations` for DFJ. The JSON checkpoints contain tour orders and the full DFJ iteration trace.
+Use `--instances /path/to/instances.json` to reuse an existing notebook instance file. In Colab, run the setup and instance-generation cells, then jump to **Run the benchmark with checkpoints**. The report can use your run's `benchmark_results.csv` and `runs/` folder. The CSV adds `iterations` for DFJ, and the JSON checkpoints contain tour orders and the full DFJ iteration trace.
 
 Start with the nine-city example from the assignment. Round each Euclidean edge cost to two decimals before solving. The first solve gives two cycles on cities `{1,2,3,4,5}` and `{6,7,8,9}` with total cost **28.19**. Adding one SEC per cycle gives an optimal tour of **34.99** on the second solve, using two of the 501 candidate SECs.
 
