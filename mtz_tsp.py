@@ -16,10 +16,14 @@ def distance_matrix(coords, decimals=None):
     return dist
 
 
-def build_mtz_model(coords, decimals=None):
+def build_mtz_model(coords, decimals=None, *, cost_matrix=None):
     n = len(coords)
     cities = range(1, n + 1)
-    dist = distance_matrix(coords, decimals=decimals)
+    # Benchmarks can supply the exact same edge costs to MTZ and DFJ.
+    if cost_matrix is None:
+        dist = distance_matrix(coords, decimals=decimals)
+    else:
+        dist = {(i, j): cost_matrix[i - 1][j - 1] for i in cities for j in cities if i != j}
 
     prob = pl.LpProblem(f"TSP_MTZ_{n}", pl.LpMinimize)
 
@@ -58,8 +62,8 @@ def build_mtz_model(coords, decimals=None):
     return prob, x, u
 
 
-def solve_mtz(coords, time_limit=600, decimals=None, gap_rel=0, gap_abs=0):
-    prob, x, u = build_mtz_model(coords, decimals=decimals)
+def solve_mtz(coords, time_limit=600, decimals=None, gap_rel=0, gap_abs=0, *, cost_matrix=None):
+    prob, x, u = build_mtz_model(coords, decimals=decimals, cost_matrix=cost_matrix)
 
     # 1. Solve LP relaxation
     lp_solver = pl.HiGHS(mip=False, msg=False)
