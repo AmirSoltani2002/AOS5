@@ -1,0 +1,92 @@
+{
+  "method": "DFJ",
+  "name": "n10_inst3",
+  "n": 10,
+  "instance_id": 3,
+  "status": "optimal",
+  "run_time": 0.0094410340000195,
+  "best_tour": 251.486130019784,
+  "best_lower_bound": 251.486130019784,
+  "gap_percent": 0.0,
+  "lp_relaxation": null,
+  "iterations": 1,
+  "num_secs_added": 0,
+  "tour": [
+    1,
+    5,
+    8,
+    7,
+    9,
+    10,
+    4,
+    3,
+    2,
+    6,
+    1
+  ],
+  "trace": [
+    {
+      "solver_status": "Optimal",
+      "incumbent_cost": 251.486130019784,
+      "selected_edges": [
+        [
+          0,
+          4
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          9
+        ],
+        [
+          4,
+          7
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          8,
+          9
+        ]
+      ],
+      "components": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ]
+      ],
+      "cuts_added": [],
+      "total_cuts": 0,
+      "lower_bound": 251.486130019784
+    }
+  ]
+}

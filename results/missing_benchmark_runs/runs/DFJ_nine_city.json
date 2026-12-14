@@ -1,0 +1,160 @@
+{
+  "method": "DFJ",
+  "name": "nine_city",
+  "n": 9,
+  "instance_id": 1,
+  "status": "optimal",
+  "run_time": 0.018906753000010212,
+  "best_tour": 34.99,
+  "best_lower_bound": 34.99,
+  "gap_percent": 0.0,
+  "lp_relaxation": null,
+  "iterations": 2,
+  "num_secs_added": 2,
+  "tour": [
+    1,
+    2,
+    3,
+    7,
+    8,
+    9,
+    6,
+    4,
+    5,
+    1
+  ],
+  "trace": [
+    {
+      "solver_status": "Optimal",
+      "incumbent_cost": 28.19,
+      "selected_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          4
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          5,
+          8
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          7,
+          8
+        ]
+      ],
+      "components": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          5,
+          6,
+          7,
+          8
+        ]
+      ],
+      "cuts_added": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        [
+          5,
+          6,
+          7,
+          8
+        ]
+      ],
+      "total_cuts": 2,
+      "lower_bound": 28.19
+    },
+    {
+      "solver_status": "Optimal",
+      "incumbent_cost": 34.99,
+      "selected_edges": [
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          4
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          6
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          5,
+          8
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          7,
+          8
+        ]
+      ],
+      "components": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      ],
+      "cuts_added": [],
+      "total_cuts": 2,
+      "lower_bound": 34.99
+    }
+  ]
+}
