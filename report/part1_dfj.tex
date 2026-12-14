@@ -1,0 +1,143 @@
+\section{DFJ Constraint Generation}
+
+We compare constraint generation with the compact MTZ model on the same
+symmetric TSP instances. The question is whether adding subtour constraints as
+needed yields faster optimality proofs than solving a model whose constraints
+are all present from the start.
+
+\subsection{Undirected model and separation}
+
+Let $G=(V,E)$ be the complete undirected graph of cities. Each edge $e$ has
+cost $c_e$, and the binary variable $x_e$ indicates whether the tour uses it.
+Write $\delta(i)$ for the edges incident to $i$ and $E(S)$ for edges with both
+endpoints in $S$. The Dantzig--Fulkerson--Johnson (DFJ) formulation is
+\begin{align}
+    \min \quad & \sum_{e\in E} c_e x_e, \\
+    \text{s.t.}\quad
+    & \sum_{e\in\delta(i)}x_e=2
+        && (i\in V), \label{eq:dfj_degree}\\
+    & \sum_{e\in E(S)}x_e\le |S|-1
+        && (2\le |S|<|V|), \label{eq:dfj_sec}\\
+    & x_e\in\{0,1\}
+        && (e\in E).
+\end{align}
+The degree equations give a cycle cover, which can consist of several disjoint
+subtours. A subtour on $S$ selects $|S|$ internal edges and violates
+\eqref{eq:dfj_sec}. A complete tour crosses between $S$ and $V\setminus S$
+at least twice, which leaves at most $|S|-1$ selected edges inside $S$.
+
+PuLP builds the restricted integer master with the degree equations and no
+subtour elimination constraints (SECs). After each master solve with HiGHS,
+we extract the selected edges and find their connected components by
+depth-first search. If there are several components, we add one SEC per
+component and solve the expanded master. Once the selected edges are
+connected, we recover the tour by following the degree-two graph. The
+600-second deadline covers all DFJ solves and separation rounds. At the
+deadline, a connected incumbent supplies a feasible tour and a finite solver
+bound supplies a lower bound. If either is unavailable, the gap is left
+unreported. A generated SEC is a new row of the primal model. A variable
+added by column generation contributes a constraint to the dual.
+
+\subsection{Lower bound, termination, and optimality}
+
+\paragraph{Lower bound.}
+Every valid TSP tour satisfies all restricted-master constraints. Thus its
+feasible set contains the set of TSP tours, and the master optimum $z_M$
+satisfies $z_M\le z_{\mathrm{TSP}}$. The master minima are non-decreasing
+as cuts are added. With an interrupted solve, a valid HiGHS lower bound
+on the integer master is still a lower bound on $z_{\mathrm{TSP}}$.
+
+\paragraph{Finite termination.}
+A disconnected integer master optimum violates a cut for each of its
+components. Each such cut is new because the optimum satisfies all existing
+rows. The exact loop can add cuts only finitely many times, as there are
+only $2^n-n-2$ candidate subsets. A valid tour remains feasible at every
+step, so the exact loop eventually reaches a connected optimum.
+
+\paragraph{Optimality.}
+If a proven master optimum is a single tour, it supplies the upper bound
+$z_{\mathrm{TSP}}\le z_M$. Together with the lower bound this gives
+$z_M=z_{\mathrm{TSP}}$. The SECs that were never generated are satisfied by
+the final tour, so they are unnecessary for this certificate.
+
+\paragraph{LP comparison.}
+For symmetric costs, split each undirected value of the full DFJ LP
+equally between the two directed arcs. This preserves the objective and
+gives one unit of incoming and outgoing flow at each city. The MTZ LP in
+Section~\ref{sec:mtz} accepts this solution with all order variables equal to
+one, since every arc value is at most $1/2$ and $n/2\le n-1$. Hence the
+minimum of the MTZ LP is at most the minimum of the full DFJ LP.
+
+\subsection{Validation and DFJ iteration results}
+
+The nine-city example uses Euclidean edge lengths rounded to two decimals.
+The first solve returned two subtours on $\{1,2,3,4,5\}$ and $\{6,7,8,9\}$
+with total cost 28.19. Two new SECs produced the optimal tour of cost
+34.99 on solve~2. Only two of 501 candidate subsets were needed.
+
+Table~\ref{tab:dfj_iterations} summarizes the supplemental Colab run using
+the same 18 random instances as Section~\ref{sec:mtz}. The reported tour
+costs agree with the original paired runs. The paired results in Part~2
+remain the basis for the runtime comparison. Figure~\ref{fig:dfj_trace}
+shows the first, fifth, and ninth solves for
+\texttt{n100\_inst3}. The first solve found 13 components and gave a bound
+of 734.05. The fifth had two components and a bound of 771.08. By solve~9,
+49 added cuts yielded a tour and lower bound of 773.64. Intermediate
+component counts need not fall at every step because a new solve can return
+a different cycle cover. The
+\href{https://github.com/AmirSoltani2002/AOS5/blob/main/results/missing_benchmark_runs/figures/dfj_final_tours.png}{final-tour gallery}
+and
+\href{https://github.com/AmirSoltani2002/AOS5/tree/main/results/missing_benchmark_runs/runs}{iteration checkpoints}
+give the selected edges for all the DFJ runs.
+
+We also tested the symmetric TSPLIB instance \texttt{eil51} with the
+\texttt{EUC\_2D} rule, rounding each edge distance to the nearest integer.
+The DFJ master bounds were 419, 426, and 426, with three, four, and one
+components respectively. Solve~2 already gave the final lower bound,
+but solve~3 supplied the tour that certified it. Both methods proved
+the \href{https://comopt.ifi.uni-heidelberg.de/software/TSPLIB95/tsp/TSP-BEST.html}{published optimum}
+of 426 with 0\% gap. DFJ added seven SECs and took 0.293\,s. MTZ took
+44.514\,s and its LP relaxation gave 377.51.
+
+\begin{table}[tbp]
+    \centering
+    \caption{Supplemental DFJ results. Each run proved optimality, so its
+    tour cost equals its final lower bound and its gap is zero.}
+    \label{tab:dfj_iterations}
+    \footnotesize
+    \begin{tabular}{@{}lrrrr@{}}
+        \toprule
+        Instance & Solves & SECs & Time (s) & Tour cost \\
+        \midrule
+        \texttt{nine\_city}    & 2 & 2  & 0.019 & 34.99 \\
+        \texttt{n10\_inst1}    & 1 & 0  & 0.031 & 264.14 \\
+        \texttt{n10\_inst2}    & 2 & 3  & 0.019 & 267.58 \\
+        \texttt{n10\_inst3}    & 1 & 0  & 0.009 & 251.49 \\
+        \texttt{n20\_inst1}    & 1 & 0  & 0.013 & 367.54 \\
+        \texttt{n20\_inst2}    & 2 & 6  & 0.025 & 382.86 \\
+        \texttt{n20\_inst3}    & 5 & 8  & 0.087 & 371.51 \\
+        \texttt{n30\_inst1}    & 5 & 9  & 0.150 & 473.68 \\
+        \texttt{n30\_inst2}    & 2 & 3  & 0.048 & 491.45 \\
+        \texttt{n30\_inst3}    & 3 & 10 & 0.062 & 436.47 \\
+        \texttt{n50\_inst1}    & 4 & 13 & 0.307 & 552.17 \\
+        \texttt{n50\_inst2}    & 3 & 11 & 0.234 & 580.65 \\
+        \texttt{n50\_inst3}    & 4 & 23 & 0.214 & 538.11 \\
+        \texttt{n75\_inst1}    & 6 & 33 & 3.353 & 706.59 \\
+        \texttt{n75\_inst2}    & 7 & 28 & 3.692 & 701.11 \\
+        \texttt{n75\_inst3}    & 5 & 22 & 1.668 & 630.60 \\
+        \texttt{n100\_inst1}   & 9 & 46 & 9.294 & 761.89 \\
+        \texttt{n100\_inst2}   & 8 & 44 & 4.340 & 793.45 \\
+        \texttt{n100\_inst3}   & 9 & 49 & 8.040 & 773.64 \\
+        \texttt{eil51}         & 3 & 7  & 0.293 & 426.00 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure*}[tbp]
+    \centering
+    \includegraphics[width=.83\textwidth]{dfj_iterations.png}
+    \caption{DFJ on \texttt{n100\_inst3}. The top panels show the first,
+    middle, and final master solutions. The lower panels show the best
+    lower bound and the cumulative number of SECs.}
+    \label{fig:dfj_trace}
+\end{figure*}

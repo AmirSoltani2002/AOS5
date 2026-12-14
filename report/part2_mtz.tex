@@ -5,17 +5,18 @@
 \usepackage{graphicx}
 \begin{document}
 \section{Compact ILP Formulation and Benchmarking}
+\label{sec:mtz}
 \subsection{The Miller--Tucker--Zemlin (MTZ) Formulation}
 
 To benchmark constraint generation against a standard single-solve mixed-integer programming (MIP) approach, we implement the compact Miller--Tucker--Zemlin (MTZ) formulation. Unlike the undirected Dantzig--Fulkerson--Johnson (DFJ) model, MTZ operates on a complete directed graph in which each undirected edge $\{i, j\}$ is replaced by two opposite arcs $(i, j)$ and $(j, i)$ carrying the same Euclidean cost $c_{ij} = c_{ji}$. Fixing city~$1$ as the tour origin, the model introduces binary arc variables $x_{ij} \in \{0, 1\}$ (equal to $1$ if the tour moves directly from city~$i$ to city~$j$) and continuous auxiliary position variables $u_i \in [1, n - 1]$ for $i \in \{2, \dots, n\}$ that record the visitation order of non-starting cities:
 
 \begin{align}
 \min \quad & \sum_{i=1}^{n} \sum_{\substack{j=1 \\ j \neq i}}^{n} c_{ij} x_{ij} \label{eq:mtz_obj} \\
-\text{s.t.} \quad & \sum_{\substack{j=1 \\ j \neq i}}^{n} x_{ij} = 1 && \forall\, i \in \{1, \dots, n\}, \label{eq:mtz_out} \\
-& \sum_{\substack{i=1 \\ i \neq j}}^{n} x_{ij} = 1 && \forall\, j \in \{1, \dots, n\}, \label{eq:mtz_in} \\
-& u_i - u_j + n x_{ij} \le n - 1 && \forall\, i, j \in \{2, \dots, n\},\; \label{eq:mtz_sec} \\
-& x_{ij} \in \{0, 1\} && \forall\, i, j \in \{1, \dots, n\},\; i \neq j, \label{eq:mtz_bin} \\
-& 1 \le u_i \le n - 1 && \forall\, i \in \{2, \dots, n\}. \label{eq:mtz_u}
+\text{s.t.} \quad & \sum_{j\ne i} x_{ij} = 1 && (1\le i\le n), \label{eq:mtz_out} \\
+& \sum_{i\ne j} x_{ij} = 1 && (1\le j\le n), \label{eq:mtz_in} \\
+& u_i - u_j + n x_{ij} \le n - 1 && (2\le i,j\le n,\ i\ne j), \label{eq:mtz_sec} \\
+& x_{ij} \in \{0, 1\} && (1\le i,j\le n,\ i\ne j), \label{eq:mtz_bin} \\
+& 1 \le u_i \le n - 1 && (2\le i\le n). \label{eq:mtz_u}
 \end{align}
 
 \paragraph{Validity of the formulation.}
@@ -34,46 +35,6 @@ The main structural difference between MTZ and DFJ is how many constraints they 
 \end{itemize}
 
 As shown in Table~\ref{tab:formulation_size}, constraint generation gets around this problem in practice. Even at $n = 100$, DFJ only had to add between $44$ and $49$ SECs to find and prove the optimal tour, while also using half as many binary variables as MTZ ($\binom{n}{2}$ undirected edges instead of $n(n - 1)$ directed arcs).
-
-\subsection{Why MTZ Has a Weak LP Relaxation}
-
-The downside of keeping MTZ compact is that its linear programming (LP) relaxation ($0 \le x_{ij} \le 1$) is very loose. In constraint~\eqref{eq:mtz_sec}, multiplying $x_{ij}$ by $n$ acts like a big-$M$ term, which makes it easy for fractional values to slip past the constraint without fully blocking subtours.
-
-We can see this directly by taking any directed loop $C$ of $k$ cities that does not include city~$1$ ($2 \le k \le n - 1$) and summing $u_i - u_j + n x_{ij} \le n - 1$ over all $k$ arcs in the loop. Every $u_i$ appears once with a plus sign and once with a minus sign, so they all cancel out, leaving:
-\begin{equation}
-n \sum_{(i,j) \in C} x_{ij} \le k(n - 1)
-\quad \Longrightarrow \quad
-\sum_{(i,j) \in C} x_{ij} \le k - \frac{k}{n}.
-\label{eq:mtz_weakness}
-\end{equation}
-Compare this with DFJ, which forces the sum of edges in the loop to be at most $k - 1$. Since $k < n$, we always have $k - k/n > k - 1$, and the bound gets looser as $n$ grows. For example, on a $2$-city subtour ($k = 2$) between two close cities $i$ and $j$, DFJ limits the pair to $x_{ij} + x_{ji} \le 1$, whereas MTZ allows $x_{ij} = x_{ji} = 1 - 1/n$ (that is, $0.889$ at $n = 9$, and $0.990$ at $n = 100$), with only a tiny $1/n$ fraction needed to connect back to city~$1$. Because the LP relaxation can form cheap, nearly complete fractional loops, MTZ starts branch-and-bound with a much weaker lower bound than DFJ.
-
-This shows up clearly in our test results:
-\begin{itemize}
-    \item \textbf{9-city worked example:} MTZ gives an LP relaxation of $26.56$ ($24.10\%$ below the optimal tour of $34.99$). That is even lower than DFJ's very first degree-only relaxation of $28.19$ ($19.43\%$ below optimal), because the MTZ LP routes heavy fractional flow inside the distant cluster $\{6, 7, 8, 9\}$.
-    \item \textbf{18 scalability instances:} Across all $18$ random instances, MTZ's LP relaxation is between $7.99\%$ (\texttt{n20\_inst1}) and $33.91\%$ (\texttt{n20\_inst3}) below the true optimum found by DFJ, with an average gap of $20.25\%$ (median $19.68\%$).
-    \item \textbf{Stalling on the lower bound (\texttt{n75\_inst2}):} On \texttt{n75\_inst2}, MTZ actually found the exact optimal tour ($701.11$) before the $600\text{ s}$ limit, yet still timed out because its lower bound got stuck at $695.72$ ($0.77\%$ gap). This shows that MTZ's main problem is closing the weak lower bound to prove optimality, not just finding good tours.
-\end{itemize}
-
-\subsection{Benchmark Results and Performance Crossover}
-
-We tested both methods using HiGHS on the same Google Colab CPU with a $10$-minute ($600\text{ s}$) time limit per run. The benchmark used $18$ shared Euclidean instances placed randomly in a $100 \times 100$ square for $n \in \{10, 20, 30, 50, 75, 100\}$ ($3$ instances per size). Table~\ref{tab:benchmark_results} lists every run's metrics, and Figure~\ref{fig:scalability} plots the mean and individual run times on a log scale. On all $12$ instances where both models reached optimality, their tour lengths matched to machine precision (maximum difference $8.96 \times 10^{-11}$).
-
-
-\paragraph{Largest size solved to optimality.}
-In total across all $18$ instances, DFJ finished every run in just $35.9\text{ s}$ combined, while MTZ took $79.7\text{ min}$ ($4{,}780.3\text{ s}$) and timed out six times. Within the $10$-minute limit:
-\begin{itemize}
-    \item \textbf{DFJ} solved up to \textbf{$n = 100$}, finishing all $3/3$ instances to optimality in $4.55$--$10.88\text{ s}$.
-    \item \textbf{MTZ} solved all $3/3$ instances only up to \textbf{$n = 30$}, and at least one instance up to \textbf{$n = 75$} (\texttt{n75\_inst3} in $499.41\text{ s}$). At $n = 100$, MTZ timed out on all three instances with remaining gaps of $7.04\%$--$13.33\%$ and tours $4.87\%$--$12.03\%$ longer than the true optima.
-\end{itemize}
-
-\paragraph{When DFJ becomes clearly faster and why.}
-DFJ is already slightly faster at $n = 10$ (averaging $0.015\text{ s}$ vs.\ $0.047\text{ s}$, about $3.1\times$ faster), and clearly pulls away starting at \textbf{$n = 20$ to $n = 30$}. At $n = 20$, DFJ is $38\times$ faster on average ($0.076\text{ s}$ vs.\ $2.905\text{ s}$), and by $n = 30$ the gap grows to over $1{,}000\times$ ($0.133\text{ s}$ vs.\ $139.683\text{ s}$, mostly because \texttt{n30\_inst3} took MTZ $398.31\text{ s}$ compared to $0.07\text{ s}$ for DFJ). Three main reasons explain why DFJ scales so much better:
-\begin{enumerate}
-    \item \textbf{Tighter bounds:} Every SEC added in DFJ completely cuts off a subtour, keeping the master problem's LP bound tight. MTZ's weak root LP bound (around $20\%$ below optimal) forces HiGHS to explore a huge branch-and-bound tree just to push the lower bound up.
-    \item \textbf{Fewer variables and no direction symmetry:} MTZ needs twice as many binary variables as DFJ ($n(n - 1)$ directed arcs vs.\ $\binom{n}{2}$ undirected edges) plus $O(n^2)$ constraints. Using directed arcs also creates symmetry, since every tour can be traveled clockwise or counter-clockwise for the exact same cost.
-    \item \textbf{Very few cuts needed:} Instead of adding all $O(2^n)$ SECs, DFJ only needed $0$--$49$ cuts across all instances tested. Solving a short sequence of small, tight master problems turns out to be much faster than solving one large, loose compact MIP.
-\end{enumerate}
 
 \begin{table*}[htbp]
 \centering
@@ -94,6 +55,31 @@ $n$ & MTZ Vars & MTZ Cons & DFJ Vars & DFJ Possible SECs & DFJ SECs Added \\
 \bottomrule
 \end{tabular}
 \end{table*}
+
+\subsection{Why MTZ Has a Weak LP Relaxation}
+
+The downside of keeping MTZ compact is that its linear programming (LP) relaxation ($0 \le x_{ij} \le 1$) is very loose. In constraint~\eqref{eq:mtz_sec}, multiplying $x_{ij}$ by $n$ acts like a big-$M$ term, which makes it easy for fractional values to slip past the constraint without fully blocking subtours.
+
+We can see this directly by taking any directed loop $C$ of $k$ cities that does not include city~$1$ ($2 \le k \le n - 1$) and summing $u_i - u_j + n x_{ij} \le n - 1$ over all $k$ arcs in the loop. Every $u_i$ appears once with a plus sign and once with a minus sign, so they all cancel out, leaving:
+\begin{equation}
+n \sum_{(i,j) \in C} x_{ij} \le k(n - 1)
+\quad \Longrightarrow \quad
+\sum_{(i,j) \in C} x_{ij} \le k - \frac{k}{n}.
+\label{eq:mtz_weakness}
+\end{equation}
+Compare this with DFJ, which forces the sum of edges in the loop to be at most $k - 1$. Since $k < n$, we always have $k - k/n > k - 1$, and the bound gets looser as $n$ grows. For example, on a $2$-city subtour ($k = 2$) between two close cities $i$ and $j$, DFJ limits the pair to $x_{ij} + x_{ji} \le 1$, whereas MTZ allows $x_{ij} = x_{ji} = 1 - 1/n$ (that is, $0.889$ at $n = 9$, and $0.990$ at $n = 100$), with only a tiny $1/n$ fraction needed to connect back to city~$1$. Because the LP relaxation can form cheap, nearly complete fractional loops, MTZ starts branch-and-bound with a much weaker lower bound than DFJ.
+
+This shows up clearly in our test results:
+\begin{itemize}
+    \item \textbf{9-city worked example:} MTZ gives an LP relaxation of $26.56$ ($24.10\%$ below the optimal tour of $34.99$). DFJ's first degree-only integer master gives $28.19$ ($19.43\%$ below optimal).
+    \item \textbf{18 scalability instances:} Across all $18$ random instances, MTZ's LP relaxation is between $7.99\%$ (\texttt{n20\_inst1}) and $33.91\%$ (\texttt{n20\_inst3}) below the true optimum found by DFJ, with an average gap of $20.25\%$ (median $19.68\%$).
+    \item \textbf{Stalling on the lower bound (\texttt{n75\_inst2}):} On \texttt{n75\_inst2}, MTZ actually found the exact optimal tour ($701.11$) before the $600\text{ s}$ limit, yet still timed out because its lower bound got stuck at $695.72$ ($0.77\%$ gap). This shows that MTZ's main problem is closing the weak lower bound to prove optimality, not just finding good tours.
+\end{itemize}
+
+\subsection{Benchmark Results and Crossover}
+
+We tested both methods using HiGHS on the same Google Colab CPU with a $10$-minute ($600\text{ s}$) time limit per run. The benchmark used $18$ shared Euclidean instances placed randomly in a $100 \times 100$ square for $n \in \{10, 20, 30, 50, 75, 100\}$ ($3$ instances per size). Table~\ref{tab:benchmark_results} lists every run's metrics, and Figure~\ref{fig:scalability} plots the mean run times on a log scale. On all $12$ instances where both models reached optimality, their tour lengths matched to machine precision (maximum difference $8.96 \times 10^{-11}$).
+
 
 \begin{table*}[htbp]
 \centering
@@ -137,8 +123,23 @@ Instance & LP Rel. & Best LB & Best Tour & Gap (\%) & Time (s) & Tour (= LB) & G
 \begin{figure*}[htbp]
 \centering
 \includegraphics[width=0.88\textwidth]{scalability_plot.png}
-\caption{Mean and individual run times (log scale) for DFJ constraint generation versus the compact MTZ formulation across $n \in \{10, 20, 30, 50, 75, 100\}$ under a $600\text{ s}$ limit.}
+\caption{Mean run times (log scale) for DFJ constraint generation versus the compact MTZ formulation across $n \in \{10, 20, 30, 50, 75, 100\}$ under a $600\text{ s}$ limit.}
 \label{fig:scalability}
 \end{figure*}
+
+\paragraph{Largest size solved to optimality.}
+In total across all $18$ instances, DFJ finished every run in just $35.9\text{ s}$ combined, while MTZ took $79.7\text{ min}$ ($4{,}780.3\text{ s}$) and timed out six times. Within the $10$-minute limit:
+\begin{itemize}
+    \item \textbf{DFJ} solved up to \textbf{$n = 100$}, finishing all $3/3$ instances to optimality in $4.55$--$10.88\text{ s}$.
+    \item \textbf{MTZ} solved all $3/3$ instances only up to \textbf{$n = 30$}, and at least one instance up to \textbf{$n = 75$} (\texttt{n75\_inst3} in $499.41\text{ s}$). At $n = 100$, MTZ timed out on all three instances with remaining gaps of $7.04\%$--$13.33\%$ and tours $4.87\%$--$12.03\%$ longer than the true optima.
+\end{itemize}
+
+\paragraph{When DFJ becomes clearly faster and why.}
+DFJ is already slightly faster at $n = 10$ (averaging $0.015\text{ s}$ vs.\ $0.047\text{ s}$, about $3.1\times$ faster), and clearly pulls away starting at \textbf{$n = 20$ to $n = 30$}. At $n = 20$, DFJ is $38\times$ faster on average ($0.076\text{ s}$ vs.\ $2.905\text{ s}$), and by $n = 30$ the gap grows to over $1{,}000\times$ ($0.133\text{ s}$ vs.\ $139.683\text{ s}$, mostly because \texttt{n30\_inst3} took MTZ $398.31\text{ s}$ compared to $0.07\text{ s}$ for DFJ). Three main reasons explain why DFJ scales so much better:
+\begin{enumerate}
+    \item \textbf{Tighter bounds:} Each SEC removes the current disconnected integer solution and can raise the next DFJ master bound. The MTZ LP bound starts around $20\%$ below optimal on average, which can leave the solver more search to certify a tour.
+    \item \textbf{Fewer variables and no direction symmetry:} MTZ needs twice as many binary variables as DFJ ($n(n - 1)$ directed arcs vs.\ $\binom{n}{2}$ undirected edges) plus $O(n^2)$ constraints. Using directed arcs also creates symmetry, since every tour can be traveled clockwise or counter-clockwise for the exact same cost.
+    \item \textbf{Very few cuts needed:} Instead of adding all $O(2^n)$ SECs, DFJ only needed $0$--$49$ cuts across all instances tested. Solving a short sequence of small, tight master problems turns out to be much faster than solving one large, loose compact MIP.
+\end{enumerate}
 
 \end{document}

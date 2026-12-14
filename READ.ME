@@ -58,6 +58,8 @@ Record the instance ID, city count, total runtime, master solves, SECs added, be
 
 ## Report and presentation
 
+The [combined Part A report](output/pdf/aos5-report.pdf) includes the DFJ formulation, proof and iteration results followed by the MTZ analysis. Its [LaTeX entry point](report/aos5_report.tex) can be compiled with the working directory set to `report/`.
+
 The [benchmark report](results/benchmark_report.md) uses the [paired Colab results](results/benchmark_results.csv) and the [supplemental run](results/missing_benchmark_runs/benchmark_results.csv), including the TSPLIB check and DFJ iteration plots.
 
 The [15-minute presentation](output/pdf/aos5-tsp.pdf) covers DFJ, MTZ, and the Colab benchmark results. The [speaker notes](presentation/speaker-notes.md) allocate 14 minutes to the slides and one minute to questions or timing buffer. The [Beamer source](presentation/aos5-tsp.tex) uses the supplied DataIA layout and compiles from `presentation/` with XeLaTeX. For Overleaf, upload the source and `Fonts/`, and put [scalability_plot.png](results/scalability_plot.png) and [dfj_iterations.png](results/missing_benchmark_runs/figures/dfj_iterations.png) in a `figures/` folder beside the source. The bundled Raleway fonts ship with their [Open Font License](presentation/Fonts/OFL.txt).
