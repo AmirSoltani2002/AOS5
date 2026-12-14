@@ -1,6 +1,7 @@
 import math
 import time
 import pulp as pl
+from highspy import SolutionStatus
 
 
 def distance_matrix(coords, decimals=None):
@@ -24,7 +25,7 @@ def build_mtz_model(coords, decimals=None):
 
     # Directed arc variables x_ij in {0, 1} for i != j
     x = {
-        (i, j): prob.add_variable(f"x_{i}_{j}", cat="Binary")
+        (i, j): pl.LpVariable(f"x_{i}_{j}", cat=pl.LpBinary)
         for i in cities
         for j in cities
         if i != j
@@ -32,40 +33,32 @@ def build_mtz_model(coords, decimals=None):
 
     # Position variables 1 <= u_i <= n - 1 for i >= 2
     u = {
-        i: prob.add_variable(f"u_{i}", lowBound=1, upBound=n - 1, cat="Continuous")
+        i: pl.LpVariable(f"u_{i}", lowBound=1, upBound=n - 1, cat=pl.LpContinuous)
         for i in cities
         if i >= 2
     }
 
     # Objective: minimize sum c_ij * x_ij
-    prob.setObjective(
-        pl.lpSum(dist[i, j] * x[i, j] for i in cities for j in cities if i != j)
-    )
+    prob += pl.lpSum(dist[i, j] * x[i, j] for i in cities for j in cities if i != j)
 
     # Leave each city once
     for i in cities:
-        prob.addConstraint(
-            pl.lpSum(x[i, j] for j in cities if j != i) == 1, f"leave_{i}"
-        )
+        prob += pl.lpSum(x[i, j] for j in cities if j != i) == 1, f"leave_{i}"
 
     # Enter each city once
     for j in cities:
-        prob.addConstraint(
-            pl.lpSum(x[i, j] for i in cities if i != j) == 1, f"enter_{j}"
-        )
+        prob += pl.lpSum(x[i, j] for i in cities if i != j) == 1, f"enter_{j}"
 
     # MTZ constraints: u_i - u_j + n * x_ij <= n - 1 for i, j >= 2, i != j
     for i in range(2, n + 1):
         for j in range(2, n + 1):
             if i != j:
-                prob.addConstraint(
-                    u[i] - u[j] + n * x[i, j] <= n - 1, f"mtz_{i}_{j}"
-                )
+                prob += u[i] - u[j] + n * x[i, j] <= n - 1, f"mtz_{i}_{j}"
 
     return prob, x, u
 
 
-def solve_mtz(coords, time_limit=600, decimals=None, gap_rel=1e-6):
+def solve_mtz(coords, time_limit=600, decimals=None, gap_rel=0, gap_abs=0):
     prob, x, u = build_mtz_model(coords, decimals=decimals)
 
     # 1. Solve LP relaxation
@@ -79,25 +72,25 @@ def solve_mtz(coords, time_limit=600, decimals=None, gap_rel=1e-6):
         msg=False,
         timeLimit=time_limit,
         gapRel=gap_rel,
+        gapAbs=gap_abs,
     )
     t0 = time.perf_counter()
-    stats = prob.solve(mip_solver)
+    prob.solve(mip_solver)
     elapsed = time.perf_counter() - t0
 
-    # Extract status, objective, lower bound, and gap
-    highs = getattr(prob, "solverModel", None)
-    if highs is not None:
-        info = highs.getInfo()
-        status_str = highs.modelStatusToString(highs.getModelStatus())
-        best_obj = info.objective_function_value
-        best_tour = best_obj if math.isfinite(best_obj) and best_obj < 1e15 else None
-        best_lb = info.mip_dual_bound if math.isfinite(info.mip_dual_bound) else None
-        gap = info.mip_gap if math.isfinite(info.mip_gap) else None
-    else:
-        status_str = str(stats)
-        best_tour = pl.value(prob.objective)
-        best_lb = None
-        gap = None
+    # Extract status, objective, lower bound, and gap from HiGHS
+    highs = prob.solverModel
+    info = highs.getInfo()
+    status_str = highs.modelStatusToString(highs.getModelStatus())
+    has_solution = info.primal_solution_status == SolutionStatus.kSolutionStatusFeasible
+
+    best_tour = (
+        info.objective_function_value
+        if has_solution and math.isfinite(info.objective_function_value)
+        else None
+    )
+    best_lb = info.mip_dual_bound if math.isfinite(info.mip_dual_bound) else None
+    gap = info.mip_gap if has_solution and math.isfinite(info.mip_gap) else None
 
     # Reconstruct tour order if a feasible solution was found
     tour = None
@@ -122,7 +115,6 @@ def solve_mtz(coords, time_limit=600, decimals=None, gap_rel=1e-6):
         "best_lower_bound": best_lb,
         "gap": gap,
         "tour": tour,
-        "stats": stats,
     }
 
 
